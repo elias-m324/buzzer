@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buzzer</title>
+<style>
+  :root { --bg:#f5f5f3; --ink:#242424; --size:min(88vw, calc(100vh - 170px), 760px); }
+  @supports (height:100dvh) { :root { --size:min(88vw, calc(100dvh - 170px), 760px); } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html,body { margin:0; width:100%; height:100%; overflow:hidden; }
+  body { background:var(--bg); color:var(--ink); font-family:Arial, Helvetica, sans-serif; }
+  body.alarm-flash { animation:alarmBlink .5s steps(1,end) 6; }
+  @keyframes alarmBlink { 0%{background:#ff1616} 50%{background:#2a0505} }
+
+  .stage { position:fixed; z-index:1; inset:0; display:grid; place-items:center; padding-bottom:26px; }
+  .buzzer-wrap { position:relative; z-index:3; display:grid; place-items:center; }
+  .buzzer {
+    width:var(--size); height:var(--size); min-width:240px; min-height:240px;
+    border:0; border-radius:50%; padding:0; cursor:pointer; position:relative; isolation:isolate;
+    color:#fff; background:linear-gradient(145deg,#fa3038 0%,#d71920 48%,#a70e16 100%);
+    box-shadow:0 20px 0 #850d13, 0 30px 45px rgba(0,0,0,.25),
+      inset 0 6px 14px rgba(255,255,255,.32), inset 0 -16px 24px rgba(80,0,0,.28);
+    transition:transform .09s ease, box-shadow .09s ease;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent; user-select:none;
+  }
+  .buzzer::before { content:""; position:absolute; inset:14px; border-radius:50%; border:3px solid rgba(255,255,255,.22); }
+  .buzzer::after {
+    content:""; position:absolute; inset:-16px; border-radius:50%; border:11px solid #b8b8b5; z-index:-1;
+    box-shadow:0 8px 14px rgba(0,0,0,.22), inset 0 2px 3px rgba(255,255,255,.9);
+  }
+  .buzzer.pressed, .buzzer:active {
+    transform:translateY(13px) scale(.985);
+    box-shadow:0 7px 0 #850d13, 0 14px 24px rgba(0,0,0,.2), inset 0 10px 20px rgba(80,0,0,.3);
+  }
+  .buzzer-label {
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    font-family:"Arial Black", "Arial Bold", Impact, Arial, sans-serif; font-weight:900;
+    line-height:1.08; text-transform:uppercase; text-shadow:0 3px 3px rgba(80,0,0,.3);
+  }
+  .buzzer-label span { display:block; white-space:nowrap; }
+
+  .bottom-controls { position:fixed; z-index:20; right:16px; bottom:14px; display:flex; gap:9px; }
+  .utility-btn {
+    width:40px; height:40px; border:1px solid rgba(0,0,0,.12); border-radius:50%;
+    background:rgba(255,255,255,.88); color:#444; display:grid; place-items:center; cursor:pointer; font-size:16px;
+  }
+  .settings-panel {
+    position:fixed; z-index:30; right:14px; bottom:64px; width:min(340px, calc(100vw - 28px));
+    max-height:calc(100% - 80px); overflow:auto; padding:18px; border-radius:16px; background:#fff;
+    box-shadow:0 14px 45px rgba(0,0,0,.25);
+  }
+  .panel-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .panel-head h2 { font-size:16px; margin:0; }
+  .close-btn { border:0; background:none; font-size:23px; cursor:pointer; color:#777; }
+  .preset-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:7px; }
+  .preset { border:1px solid #ddd; border-radius:9px; padding:10px 6px; background:#fff; font-size:12px; cursor:pointer; color:#333; }
+  .preset.active { border-color:#d71920; background:#fff5f5; color:#a50f16; font-weight:700; }
+  .field { margin-top:14px; }
+  .field label { display:block; font-size:12px; font-weight:700; color:#555; margin-bottom:6px; }
+  textarea { width:100%; min-height:76px; resize:vertical; border:1px solid #ddd; border-radius:8px; padding:10px; font:14px Arial,sans-serif; }
+  input[type=file] { width:100%; font-size:12px; }
+  .hint, .status { font-size:11px; color:#888; line-height:1.45; margin:7px 0 0; }
+
+  /* Unauffällige Leiste: kleine sichtbare Linie, große Klickfläche */
+  .secret-bar {
+    position:fixed; z-index:15; left:50%; bottom:0; transform:translateX(-50%);
+    width:150px; height:26px; border:0; background:transparent; cursor:default; padding:0;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  .secret-bar::after { content:""; position:absolute; left:25px; right:25px; bottom:7px; height:4px; border-radius:4px; background:rgba(0,0,0,.11); }
+
+  .secret-menu { position:fixed; inset:0; z-index:40; display:grid; place-items:center; background:rgba(20,20,25,.55); }
+  .secret-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:min(2vw,12px); }
+  .secret-grid button {
+    width:min(12.5vw, 11vh, 62px); height:min(12.5vw, 11vh, 62px); border-radius:50%; border:3px solid transparent;
+    background:#fff; font-size:min(6.5vw, 5.6vh, 30px); line-height:1; padding:0; cursor:pointer;
+    box-shadow:0 4px 12px rgba(0,0,0,.2); transition:transform .12s;
+  }
+  .secret-grid button:hover { transform:scale(1.15); }
+  .secret-grid button.active { border-color:#d71920; }
+
+  .fx-layer { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:8; }
+  .fx-layer.back { z-index:0; }
+  .fx { position:absolute; left:0; top:0; line-height:1; will-change:transform; }
+</style>
+</head>
+<body>
+<div class="fx-layer back" id="fxBack" aria-hidden="true"></div>
+
+<main class="stage">
+  <div class="buzzer-wrap" id="wrap">
+    <button class="buzzer" id="buzzer" aria-label="Buzzer drücken">
+      <span class="buzzer-label" id="buzzerLabel"></span>
+    </button>
+  </div>
+</main>
+
+<div class="fx-layer" id="fxFront" aria-hidden="true"></div>
+
+<button class="secret-bar" id="secretBar" aria-label="Geheim" tabindex="-1" hidden></button>
+<div class="secret-menu" id="secretMenu" hidden><div class="secret-grid" id="secretGrid"></div></div>
+
+<div class="bottom-controls">
+  <button class="utility-btn" id="stopBtn" title="Stoppen" aria-label="Sound und Effekte stoppen">■</button>
+  <button class="utility-btn" id="settingsBtn" title="Einstellungen" aria-label="Einstellungen">☰</button>
+</div>
+
+<section class="settings-panel" id="settingsPanel" hidden>
+  <div class="panel-head"><h2>Einstellungen</h2><button class="close-btn" id="closeSettings" aria-label="Schließen">×</button></div>
+  <div class="preset-row">
+    <button class="preset" data-preset="sowi">SoWi</button>
+    <button class="preset" data-preset="alarm">SoWi ⚠️</button>
+    <button class="preset" data-preset="custom">Eigener ✏️</button>
+  </div>
+  <div id="customFields" hidden>
+    <div class="field">
+      <label for="labelInput">Text im Buzzer</label>
+      <textarea id="labelInput" maxlength="120" placeholder="Dein Text – Zeilenumbrüche sind möglich"></textarea>
+    </div>
+    <div class="field">
+      <label for="audioFile">Sounddatei vom Gerät</label>
+      <input id="audioFile" type="file" accept="audio/*">
+      <p class="hint" id="audioName"></p>
+      <button class="preset" id="removeAudio" style="margin-top:6px" hidden>Sound entfernen</button>
+    </div>
+  </div>
+  <p class="status" id="status" aria-live="polite">Änderungen werden automatisch gespeichert.</p>
+</section>
+
+<script>
+(() => {
+  // Eigene Sounds für die festen Presets, z. B. "sounds/sowi.mp3".
+  // Leer = eingebauter Ersatzsound.
+  const SOWI_AUDIO_URL = "Wirtschaftswunder1.wav";
+  const ALARM_AUDIO_URL = "Wirtschaftswunder2.wav";
+
+  const FIXED = {
+    sowi:  { label:"Wir brauchen\nein\nWirtschafts-\nwunder",  audio:SOWI_AUDIO_URL },
+    alarm: { label:"Alarm!\nein\nWirtschafts-\nwunder!",       audio:ALARM_AUDIO_URL }
+  };
+
+  const $ = id => document.getElementById(id);
+  const buzzer = $("buzzer"), label = $("buzzerLabel"), wrap = $("wrap");
+  const front = $("fxFront"), back = $("fxBack"), status = $("status");
+
+  const state = { preset:"sowi", text:"Mein\nBuzzer", effect:0, audioName:"" };
+  let audioBlob = null, blobUrl = null, player = null;
+
+  /* ---------- Speichern ---------- */
+  const dbPromise = new Promise((res, rej) => {
+    const r = indexedDB.open("MinimalBuzzerDB", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("settings");
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  async function db(mode, fn) {
+    const d = await dbPromise;
+    return new Promise((res, rej) => {
+      const tx = d.transaction("settings", mode), req = fn(tx.objectStore("settings"));
+      tx.oncomplete = () => res(req.result);
+      tx.onerror = tx.onabort = () => rej(tx.error);
+    });
+  }
+  const dbGet = k => db("readonly", s => s.get(k));
+  const dbSet = (k,v) => db("readwrite", s => s.put(v,k));
+  const save = () => dbSet("config2", {...state}).catch(() => status.textContent = "Speichern nicht möglich.");
+
+  /* ---------- Text einpassen (Wörter werden nie zerrissen) ---------- */
+  function layouts(text) {
+    const manual = text.trim().split("\n").map(s => s.trim()).filter(Boolean);
+    if (manual.length !== 1) return [manual.length ? manual : [""]];
+    const words = manual[0].split(/\s+/), out = [];
+    (function split(start, lines) {
+      if (start === words.length) return out.push(lines);
+      if (lines.length === 4) return;
+      const max = Math.min(words.length, start + 12);
+      for (let end = start+1; end <= max; end++) split(end, [...lines, words.slice(start,end).join(" ")]);
+    })(0, []);
+    return out.length ? out : [manual];
+  }
+  function fitLabel() {
+    const text = state.preset === "custom" ? state.text : FIXED[state.preset].label;
+    const D = buzzer.offsetWidth, R = D/2 * .93;
+    const probe = document.createElement("span");
+    probe.style.fontSize = "100px";
+    label.replaceChildren(probe);
+    const widths = new Map();
+    const width = s => {
+      if (!widths.has(s)) { probe.textContent = s; widths.set(s, probe.offsetWidth / 100); }
+      return widths.get(s);
+    };
+    let best = {size:0, lines:[""]};
+    for (const lines of layouts(text)) {
+      let size = D * .24;
+      lines.forEach((line,i) => {
+        const y = (Math.abs(i - (lines.length-1)/2) + .4) * 1.08;
+        size = Math.min(size, R / Math.hypot(width(line)/2, y));
+      });
+      if (size > best.size) best = {size, lines};
+    }
+    label.style.fontSize = Math.floor(best.size) + "px";
+    label.replaceChildren(...best.lines.map(l => {
+      const s = document.createElement("span"); s.textContent = l; return s;
+    }));
+  }
+  new ResizeObserver(fitLabel).observe(buzzer);
+
+  /* ---------- Sound ---------- */
+  let audioCtx = null, oscillators = [];
+  function tone(freq, start, dur, type="square", vol=.12, endFreq) {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + start;
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (endFreq) o.frequency.linearRampToValueAtTime(endFreq, t+dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t+dur);
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+dur);
+    oscillators.push(o);
+  }
+  function builtIn(preset) {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
+    if (preset === "sowi") [523,659,784,1047].forEach((f,i) => tone(f, i*.13, i===3 ? .8 : .18));
+    else if (preset === "alarm") for (let i=0;i<6;i++) tone(i%2 ? 960 : 640, i*.5, .48, "sawtooth", .14, i%2 ? 640 : 960);
+    else tone(300, 0, .2, "sine", .3, 700);
+  }
+  function stopSound() {
+    if (player) { player.pause(); player = null; }
+    oscillators.forEach(o => { try { o.stop(); } catch(e) {} });
+    oscillators = [];
+  }
+  function playSound() {
+    stopSound();
+    const url = state.preset === "custom" ? blobUrl : FIXED[state.preset].audio;
+    if (!url) return builtIn(state.preset);
+    player = new Audio(url);
+    player.play().catch(() => status.textContent = "Sound konnte nicht gestartet werden.");
+  }
+  function setBlob(blob) {
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    audioBlob = blob; blobUrl = blob ? URL.createObjectURL(blob) : null;
+    $("audioName").textContent = blob ? "Gespeichert: " + (state.audioName || "Audiodatei") : "Noch keine Datei gewählt.";
+    $("removeAudio").hidden = !blob;
+  }
+
+  /* ---------- Effekt-Werkzeuge ---------- */
+  let timers = [], anims = [], run = 0;
+  const W = () => innerWidth, H = () => innerHeight;
+  const rnd = (a,b) => a + Math.random()*(b-a);
+  const pick = a => a[Math.floor(Math.random()*a.length)];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const anim = (el, frames, opt) => {
+    const a = el.animate(frames, typeof opt === "number" ? {duration:opt, fill:"both"} : {fill:"both", ...opt});
+    anims.push(a); return a;
+  };
+  const T = (x,y,extra="") => `translate(${x}px,${y}px) ${extra}`;
+  function el(content="", css="", layer=front) {
+    const e = document.createElement("div");
+    e.className = "fx"; e.textContent = content; e.style.cssText = css;
+    layer.appendChild(e); return e;
+  }
+  const cover = (css, layer=front) => el("", "width:100%;height:100%;" + css, layer);
+  const center = () => { const r = buzzer.getBoundingClientRect(); return {x:r.left+r.width/2, y:r.top+r.height/2, r:r.width/2}; };
+
+  // Dinge, die fallen oder aufsteigen
+  function drift(chars, n=60, {up=false, spread=2500, dur=[1800,2800], size=[18,38], sway=80, spin=360}={}) {
+    for (let i=0;i<n;i++) {
+      const e = el(pick(chars), `font-size:${rnd(...size)}px`);
+      const x = rnd(0,W()), y0 = up ? H()+60 : -60, y1 = up ? -80 : H()+60;
+      anim(e, [{transform:T(x,y0)}, {transform:T(x+rnd(-sway,sway), y1, `rotate(${rnd(-spin,spin)}deg)`)}],
+        {duration:rnd(...dur), delay:rnd(0,spread), easing:"linear"});
+    }
+  }
+  // Explosion von einem Punkt aus
+  function burst(x, y, chars, n=30, {radius=260, dur=1400, gravity=150, delay=0, color}={}) {
+    for (let i=0;i<n;i++) {
+      const e = el(pick(chars), `font-size:${rnd(14,30)}px;opacity:0;${color ? "color:"+color : ""}`);
+      const a = rnd(0,Math.PI*2), d = rnd(radius*.35, radius);
+      const dx = x+Math.cos(a)*d, dy = y+Math.sin(a)*d;
+      anim(e, [
+        {transform:T(x,y,"scale(.4)"), opacity:1},
+        {transform:T(dx,dy,"scale(1)"), opacity:1, offset:.55},
+        {transform:T(dx,dy+gravity,"scale(.6)"), opacity:0}
+      ], {duration:dur, delay, easing:"ease-out"});
+    }
+  }
+  const shake = (power=18, dur=600, delay=0) => anim(document.querySelector(".stage"),
+    Array.from({length:12}, (_,i) => ({transform: i===0||i===11 ? "none" : T(rnd(-power,power), rnd(-power,power), `rotate(${rnd(-2,2)}deg)`)})),
+    {duration:dur, delay, fill:"none"});
+
+  /* ---------- Die 36 Kreise (Reihenfolge = Position im Menü) ---------- */
+  const EFFECTS = [
+    ["🚫", () => {}],
+
+    ["🎊", () => { // Konfetti-Kanonen
+      const colors = ["#e6194b","#3cb44b","#ffe119","#4363d8","#f58231","#911eb4"];
+      for (let i=0;i<180;i++) {
+        const left = i%2, x0 = left ? 0 : W(), x1 = left ? rnd(0,W()*.8) : rnd(W()*.2,W()), peak = rnd(0,H()*.6);
+        const e = el("", `width:10px;height:16px;background:${pick(colors)}`);
+        anim(e, [
+          {transform:T(x0,H()), easing:"ease-out"},
+          {transform:T((x0+x1)/2, peak, `rotate3d(1,1,1,${rnd(300,700)}deg)`), offset:.4, easing:"ease-in"},
+          {transform:T(x1, H()+40, `rotate3d(1,1,1,${rnd(900,1500)}deg)`)}
+        ], {duration:rnd(2600,3600), delay:rnd(0,500)});
+      }
+    }],
+    ["🎆", () => { // Feuerwerk am Nachthimmel
+      anim(cover("background:#070720", back), [{opacity:0},{opacity:1,offset:.1},{opacity:1,offset:.85},{opacity:0}], 4600);
+      for (let i=0;i<7;i++) later(i*500, () => burst(rnd(W()*.1,W()*.9), rnd(H()*.1,H()*.55), ["●","✦","★"], 45,
+        {radius:200, gravity:90, color:pick(["#ff5e5e","#ffe66d","#6df0ff","#c68bff","#8dff8a"])}));
+    }],
+    ["❄️", () => {
+      anim(cover("background:linear-gradient(#8fb6e0,#e8f2ff)", back), [{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.85},{opacity:0}], 5000);
+      drift(["❄️","❅","❆"], 90, {spread:2200, dur:[2400,2800], sway:140});
+    }],
+    ["🌧️", () => { // Regen mit Spritzern
+      anim(cover("background:#2c3a4a", back), [{opacity:0},{opacity:.85,offset:.1},{opacity:.85,offset:.9},{opacity:0}], 4200);
+      for (let i=0;i<220;i++) {
+        const x = rnd(0,W()), d = rnd(0,3200);
+        const drop = el("", "width:2px;height:26px;background:#9fd0ff;opacity:0");
+        anim(drop, [{transform:T(x+60,-40,"rotate(12deg)"),opacity:.8},{transform:T(x,H(),"rotate(12deg)"),opacity:.8}], {duration:600, delay:d, fill:"none"});
+        if (i%3===0) later(d+580, () => burst(x, H()-8, ["·"], 4, {radius:30, dur:350, gravity:8, color:"#cfe8ff"}));
+      }
+    }],
+    ["⚡", () => { // Gewitter (max. 2 Blitze pro Sekunde)
+      anim(cover("background:#0b0b18", back), [{opacity:0},{opacity:.92,offset:.1},{opacity:.92,offset:.85},{opacity:0}], 3600);
+      [500,1300,2300].forEach(t => later(t, () => {
+        anim(cover("background:#eaf2ff"), [{opacity:.75},{opacity:0}], 350);
+        anim(el("⚡", `font-size:${H()*.45}px`), [{transform:T(rnd(0,W()*.7),0),opacity:1},{opacity:0}], {duration:400, fill:"forwards"})
+          .onfinish = e => e.target.effect.target.remove();
+        shake(12,300);
+      }));
+    }],
+    ["🫧", () => drift(["🫧"], 55, {up:true, size:[24,80], dur:[2600,3800], sway:200, spin:40})],
+    ["❤️", () => { drift(["❤️","💖","💗","💕"], 60, {up:true, sway:120, spin:30});
+      anim(wrap, [1,1.07,1,1.1,1].map(s => ({transform:`scale(${s})`})), {duration:800, iterations:4, fill:"none"}); }],
+    ["✨", () => { const c = center(); [0,350,700].forEach(d => burst(c.x, c.y, ["✨","⭐","🌟"], 45, {radius:Math.max(W(),H())*.55, gravity:40, delay:d})); }],
+    ["💸", () => drift(["💸","💶","💰","🪙"], 90, {spread:3000, size:[24,48]})],
+    ["📳", () => { shake(30,1600); anim(wrap, [-9,9,-9,9,0].map(d => ({transform:`rotate(${d}deg)`})), {duration:400, iterations:4, fill:"none"}); }],
+    ["🌊", () => { // Druckwellen
+      const c = center();
+      for (let i=0;i<6;i++) {
+        const s = c.r*2;
+        const e = el("", `width:${s}px;height:${s}px;border-radius:50%;border:6px solid #2589d8;opacity:0`, back);
+        anim(e, [{transform:T(c.x-c.r,c.y-c.r,"scale(1)"),opacity:1},{transform:T(c.x-c.r,c.y-c.r,"scale(3.5)"),opacity:0}], {duration:1600, delay:i*300});
+      }
+    }],
+    ["🪩", () => { // Disco
+      anim(cover("", back), ["#4b0082","#005f73","#8a1c5c","#1d3557","#5a189a"].map(c => ({background:c})), {duration:2500, iterations:2});
+      anim(el("🪩","font-size:90px"), [{transform:T(W()/2-45,-100)},{transform:T(W()/2-45,5),offset:.15},{transform:T(W()/2-45,5),offset:.85},{transform:T(W()/2-45,-100)}], 5000);
+      for (let i=0;i<30;i++) {
+        const e = el("", `width:70px;height:70px;border-radius:50%;filter:blur(8px);mix-blend-mode:screen;background:hsl(${rnd(0,360)},100%,60%)`);
+        anim(e, [0,1,2,3].map(() => ({transform:T(rnd(0,W()),rnd(0,H())), opacity:.55})), 5000);
+      }
+      drift(["🎵","🎶"], 25, {up:true});
+    }],
+    ["🚀", () => { // Buzzer startet als Rakete
+      anim(wrap, [
+        {transform:"none"}, {transform:"translateY(30px) scale(.9,1.05)",offset:.2},
+        {transform:`translateY(${-H()*1.3}px) scale(.5)`,offset:.5}, {transform:`translateY(${H()*1.3}px)`,offset:.51},
+        {transform:"translateY(-30px)",offset:.9}, {transform:"none"}
+      ], {duration:3000, easing:"ease-in-out", fill:"none"});
+      const c = center();
+      for (let i=0;i<8;i++) later(350+i*110, () => burst(c.x, c.y+c.r-i*i*12, ["🔥","💨"], 8, {radius:90, dur:700}));
+    }],
+    ["🌀", () => anim(wrap, [{transform:"none"},{transform:"rotate(1440deg) scale(.25)",offset:.5},{transform:"rotate(2880deg) scale(1)"}],
+      {duration:3000, easing:"ease-in-out", fill:"none"})],
+
+    ["🕳️", () => { // Schwarzes Loch saugt alles ein
+      const c = center();
+      anim(cover(`background:radial-gradient(circle at ${c.x}px ${c.y}px,#000 0 12%,#1b0b33 30%,#05010d 100%)`, back), [{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.85},{opacity:0}], 4200);
+      for (let i=0;i<80;i++) {
+        const e = el(pick(["🪐","⭐","📎","🧦","🍕","📉","🏭","🛒","🐄"]), `font-size:${rnd(22,42)}px;opacity:0`);
+        const a = rnd(0,6.28), R = Math.hypot(W(),H())*.6;
+        anim(e, Array.from({length:12}, (_,k) => { const p = k/11, r = R*(1-p), w = a+p*7;
+          return {transform:T(c.x+Math.cos(w)*r, c.y+Math.sin(w)*r, `scale(${1-p}) rotate(${p*900}deg)`), opacity: k===11 ? 0 : 1}; }),
+          {duration:rnd(1600,2400), delay:rnd(0,1500), easing:"ease-in"});
+      }
+      anim(wrap, [{transform:"none"},{transform:"scale(.12) rotate(720deg)",offset:.7},{transform:"scale(1.15)",offset:.9},{transform:"none"}], {duration:4200, fill:"none"});
+    }],
+    ["🍮", () => anim(wrap, [[1,1],[1.3,.7],[.75,1.25],[1.18,.84],[.9,1.1],[1.07,.94],[.97,1.03],[1,1]]
+        .map(([x,y]) => ({transform:`scale(${x},${y})`})), {duration:1500, iterations:2, fill:"none"})],
+    ["🔨", () => { // Bildschirm "zerspringt"
+      const c = center(), ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns,"svg");
+      svg.setAttribute("width",W()); svg.setAttribute("height",H()); svg.style.position = "absolute";
+      let d = "";
+      const rays = Array.from({length:16}, (_,i) => i/16*6.283 + rnd(-.15,.15));
+      rays.forEach(a => { d += `M${c.x} ${c.y}`; for (let r=60; r<Math.hypot(W(),H()); r+=rnd(60,160)) { const w = a+rnd(-.08,.08); d += `L${c.x+Math.cos(w)*r} ${c.y+Math.sin(w)*r}`; } });
+      [70,150,260].forEach(r => rays.forEach((a,i) => { const b = rays[(i+1)%16], q = r*rnd(.8,1.2);
+        d += `M${c.x+Math.cos(a)*q} ${c.y+Math.sin(a)*q}L${c.x+Math.cos(b)*q} ${c.y+Math.sin(b)*q}`; }));
+      [["#222",4],["#fff",1.5]].forEach(([col,w]) => { const p = document.createElementNS(ns,"path");
+        p.setAttribute("d",d); p.setAttribute("fill","none"); p.setAttribute("stroke",col); p.setAttribute("stroke-width",w); svg.appendChild(p); });
+      front.appendChild(svg);
+      anim(svg, [{opacity:1},{opacity:1,offset:.85},{opacity:0}], 3500);
+      shake(25,350); burst(c.x,c.y,["🔹","▫️","◇"],30);
+    }],
+    ["🫠", () => { // Buzzer schmilzt
+      anim(wrap, [{transform:"none",filter:"none"},{transform:`translateY(${center().r*.75}px) scale(1.25,.25) skewX(8deg)`,filter:"blur(3px)",offset:.55},
+        {transform:`translateY(${center().r*.8}px) scale(1.3,.2)`,filter:"blur(3px)",offset:.75},{transform:"none",filter:"none"}], {duration:4200, easing:"ease-in-out", fill:"none"});
+      const c = center();
+      for (let i=0;i<25;i++) { const x = c.x+rnd(-c.r,c.r), s = rnd(10,26);
+        const e = el("", `width:${s}px;height:${s*1.6}px;border-radius:50% 50% 50% 50% / 60% 60% 40% 40%;background:#c4151c;opacity:0`);
+        anim(e, [{transform:T(x,c.y),opacity:1},{transform:T(x,H()+40),opacity:1}], {duration:rnd(900,1600), delay:rnd(300,2400), easing:"ease-in", fill:"none"}); }
+    }],
+    ["🙃", () => anim(document.body, [{transform:"none"},{transform:"rotate(180deg)",offset:.2},{transform:"rotate(180deg)",offset:.8},{transform:"rotate(360deg)"}],
+        {duration:4500, easing:"ease-in-out", fill:"none"})],
+    ["🔦", () => { // Stromausfall mit Taschenlampe (folgt Maus / Finger)
+      const dark = cover("");
+      const light = (x,y) => dark.style.background = `radial-gradient(circle at ${x}px ${y}px, transparent 0 90px, rgba(0,0,0,.98) 160px)`;
+      light(W()/2,H()/2);
+      const wander = anim(dark, [{opacity:0},{opacity:1,offset:.05},{opacity:1,offset:.95},{opacity:0}], 5000);
+      const move = e => light(e.clientX,e.clientY);
+      addEventListener("pointermove", move); addEventListener("pointerdown", move);
+      const off = () => { removeEventListener("pointermove",move); removeEventListener("pointerdown",move); };
+      wander.onfinish = wander.oncancel = off;
+    }],
+    ["🐌", () => { // Sehr dramatisch langsame Schnecke
+      const y = H()*.82;
+      anim(el("",`height:10px;width:${W()+100}px;background:#bfe3a8;border-radius:9px;transform-origin:left`),
+        [{transform:T(0,y+48,"scaleX(1)"),clipPath:"inset(0 100% 0 0)"},{transform:T(0,y+48),clipPath:"inset(0 0 0 0)"}], {duration:9000, easing:"linear"});
+      anim(el("🐌","font-size:60px"), [{transform:T(W()+20,y,"")},{transform:T(-90,y,"")}], {duration:9000, easing:"linear"});
+      anim(el("Bin gleich da …","font:bold 18px Arial;background:#fff;padding:8px 12px;border-radius:12px;box-shadow:0 2px 8px #0003"),
+        [{transform:T(W()-60,y-45)},{transform:T(-170,y-45)}], {duration:9000, easing:"linear"});
+    }],
+    ["🦖", () => { // Dino stampft durchs Bild
+      const s = Math.min(W(),H())*.45;
+      anim(el("🦖",`font-size:${s}px`), Array.from({length:13},(_,i) => ({transform:T(W()-i*(W()+s*1.3)/12, H()-s*1.1-(i%2?50:0))})), 4200);
+      for (let i=1;i<7;i++) shake(16,250,i*660);
+    }],
+    ["💻", () => { // Scherz-Update (bleibt bei 99 % hängen)
+      const box = cover("background:#17304d;color:#fff;font:bold 26px monospace;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;line-height:1.6");
+      [0,12,37,64,88,99,99,99].forEach((p,i) => later(i*450, () => box.textContent = `🛠️ Wirtschaft wird neu gestartet …\n${p} %\nBitte nicht ausschalten.`));
+      later(3800, () => box.textContent = "😅 Nur ein Spaß.");
+      later(4800, () => box.remove());
+    }],
+    ["🏃", () => { // Buzzer läuft weg
+      const jump = () => ({transform:T(rnd(-W()*.35,W()*.35), rnd(-H()*.3,H()*.3), "scale(.4)")});
+      anim(wrap, [{transform:"none"},jump(),jump(),jump(),jump(),jump(),jump(),{transform:"none"}], {duration:4000, easing:"ease-in-out", fill:"none"});
+      drift(["💨"], 20, {spread:3000});
+    }],
+    ["🎈", () => { // Aufpusten und platzen
+      anim(wrap, [{transform:"scale(1)",opacity:1},{transform:"scale(1.15)",offset:.2},{transform:"scale(1.1)",offset:.28},{transform:"scale(1.45)",opacity:1,offset:.55},
+        {transform:"scale(1.7)",opacity:0,offset:.56},{transform:"scale(0)",opacity:0,offset:.8},{transform:"scale(1.1)",opacity:1,offset:.93},{transform:"scale(1)",opacity:1}], {duration:3500, fill:"none"});
+      later(1960, () => { const c = center(); burst(c.x,c.y,["🔴","♦️","🎈","💥"],80,{radius:Math.max(W(),H())*.6, gravity:250}); });
+    }],
+    ["👻", () => { // Der Geist des Buzzers
+      anim(wrap, [{opacity:1},{opacity:.12,offset:.2},{opacity:.12,offset:.75},{opacity:1}], {duration:4000, fill:"none"});
+      const c = center();
+      anim(el("👻",`font-size:${c.r}px`), [0,1,2,3,4,5,6].map(i => ({transform:T(c.x-c.r*.6+(i%2?60:-60), c.y-c.r*.5-i*i*H()/36), opacity:i<6?.85:0})), 3800);
+    }],
+    ["🔤", () => { // Buchstaben fallen vom Buzzer und kriechen zurück
+      const r = label.getBoundingClientRect(), size = parseFloat(label.style.fontSize);
+      [...label.children].forEach(line => {
+        const range = document.createRange(), node = line.firstChild;
+        if (!node) return;
+        let i = 0;
+        for (const ch of node.textContent) {
+          range.setStart(node,i); range.setEnd(node,i+=ch.length);
+          const b = range.getBoundingClientRect(), floor = H()-size*1.2-rnd(0,30), rot = rnd(-160,160);
+          const e = el(ch, `font:900 ${size}px 'Arial Black',Arial;color:#c4151c;white-space:pre`);
+          anim(e, [{transform:T(b.left,b.top),color:"#fff"},{transform:T(b.left+rnd(-50,50),floor,`rotate(${rot}deg)`),color:"#c4151c",offset:.3},
+            {transform:T(b.left+rnd(-50,50),floor,`rotate(${rot}deg)`),offset:.7},{transform:T(b.left,b.top),color:"#fff"}],
+            {duration:4000, delay:rnd(0,200), easing:"ease-in-out"}).onfinish = () => e.remove();
+        }
+      });
+      anim(label, [{opacity:0},{opacity:0}], {duration:4200, fill:"none"}); shake(10,300,1200);
+    }],
+    ["🖍️", () => { // Jemand kritzelt alles voll
+      const cv = document.createElement("canvas"); cv.width = W(); cv.height = H(); cv.style.position = "absolute"; front.appendChild(cv);
+      const g = cv.getContext("2d"); let x = W()/2, y = H()/2, n = 0; const mine = run;
+      g.lineWidth = 7; g.lineCap = "round";
+      (function draw() {
+        if (mine !== run || n++ > 200) return;
+        if (n%25 === 1) { g.strokeStyle = pick(["#1976d2","#2e7d32","#f9a825","#8e24aa","#111"]); x = rnd(0,W()); y = rnd(0,H()); }
+        g.beginPath(); g.moveTo(x,y);
+        const nx = x+rnd(-130,130), ny = y+rnd(-130,130);
+        g.quadraticCurveTo(x+rnd(-90,90), y+rnd(-90,90), nx, ny); g.stroke(); x = nx; y = ny;
+        requestAnimationFrame(draw);
+      })();
+      anim(cv, [{opacity:1},{opacity:1,offset:.85},{opacity:0}], 4500);
+    }],
+    ["👀", () => { // Überall Augen
+      anim(cover("background:#101014", back), [{opacity:0},{opacity:.95,offset:.2},{opacity:.95,offset:.85},{opacity:0}], 4500);
+      for (let i=0;i<45;i++) {
+        const x = rnd(0,W()-50), y = rnd(0,H()-50);
+        const s = rnd(24,52);
+        anim(el("👀",`font-size:${s}px;opacity:0`), [{transform:T(x,y,"scale(1,0)"),opacity:1},{transform:T(x,y),opacity:1,offset:.1},{transform:T(x,y,"scale(1,.1)"),opacity:1,offset:.5},
+          {transform:T(x,y),opacity:1,offset:.6},{transform:T(x,y),opacity:1,offset:.95},{transform:T(x,y,"scale(1,0)"),opacity:0}], {duration:rnd(2500,3200), delay:rnd(0,1200)});
+      }
+    }],
+    ["🧹", () => { // Der Besen fegt den Buzzer weg
+      anim(el("🧹",`font-size:${H()*.45}px`), [0,1,2,3,4,5,6].map(i => ({transform:T(-H()*.5+i*(W()+H())/6, H()*.35, `rotate(${i%2?-25:15}deg)`)})), 2200);
+      anim(wrap, [{transform:"none"},{transform:"none",offset:.2},{transform:`translateX(${W()}px) rotate(540deg)`,offset:.45},
+        {transform:`translateX(${-W()}px) rotate(-540deg)`,offset:.46},{transform:`translateX(${-W()}px) rotate(-540deg)`,offset:.65},{transform:"none"}], {duration:3600, fill:"none"});
+      drift(["💨","🍂"], 25, {spread:1200});
+    }],
+    ["📺", () => { // Röhrenfernseher geht aus
+      anim(document.body, [{transform:"none",filter:"none"},{transform:"scale(1,.006)",filter:"brightness(8)",offset:.15},{transform:"scale(.004,.006)",filter:"brightness(8)",offset:.25},
+        {transform:"scale(0)",offset:.3},{transform:"scale(0)",offset:.7},{transform:"scale(1,.006)",filter:"brightness(5)",offset:.82},{transform:"none",filter:"none"}], {duration:3000, fill:"none"});
+    }],
+    ["🐠", () => { // Aquarium läuft voll
+      anim(cover("background:linear-gradient(rgba(60,180,230,.45),rgba(0,60,130,.65));border-top:10px solid #bdeaff"),
+        [{transform:T(0,H())},{transform:T(0,0),offset:.3},{transform:T(0,0),offset:.8},{transform:T(0,H())}], 6000);
+      for (let i=0;i<16;i++) { const dir = i%2, y = rnd(H()*.1,H()*.85);
+        anim(el(pick(["🐠","🐟","🐡","🐙","🦈"]),`font-size:${rnd(30,70)}px;opacity:0`), [0,1,2,3,4].map(k => ({opacity:1,
+          transform:T(dir ? -90+k*(W()+180)/4 : W()+90-k*(W()+180)/4, y+(k%2?30:-30), dir?"scaleX(-1)":"")})), {duration:rnd(3000,3800), delay:rnd(1200,1900), fill:"none"}); }
+      later(1500, () => drift(["🫧"], 30, {up:true, spread:2000}));
+    }],
+    ["🥠", () => { // Glückskeks mit Konjunkturprognose
+      const text = pick(["Dein nächster Aufschwung beginnt nach dem Mittagessen.","Die Nachfrage steigt. Vor allem nach Pause.",
+        "Eine unsichtbare Hand klaut heute deinen Stift.","Prognose: leicht bewölkt mit Wachstum.","Investiere in Schlaf. Rendite garantiert gefühlt."]);
+      const card = el("🥠 " + text, `max-width:min(320px,86vw);font:bold 20px Georgia,serif;background:#fffbe8;padding:22px;border-radius:6px;box-shadow:0 10px 30px #0005;text-align:center;line-height:1.4`);
+      const x = W()/2-card.offsetWidth/2, y = H()/2-card.offsetHeight/2;
+      anim(card, [{transform:T(x,H(),"rotate(-30deg) scale(.2)")},{transform:T(x,y,"rotate(3deg)"),offset:.15},{transform:T(x,y,"rotate(-2deg)"),offset:.9},{transform:T(x,-200,"rotate(20deg)")}], 5000);
+    }],
+    ["🌱", () => { // Es wächst
+      for (let i=0;i<40;i++) { const s = rnd(35,100), x = rnd(-20,W()-30), d = rnd(0,1500);
+        const e = el("🌱",`font-size:${s}px;transform-origin:50% 100%;opacity:0`);
+        anim(e, [{transform:T(x,H(),"scale(0)"),opacity:1},{transform:T(x,H()-s-rnd(0,40),"scale(1)"),opacity:1,offset:.3},{transform:T(x,H()-s-20,"scale(1.15) rotate(5deg)"),opacity:1,offset:.9},{transform:T(x,H(),"scale(.5)"),opacity:0}], {duration:3800, delay:d});
+        later(d+1400, () => e.textContent = pick(["🌻","🌷","🌳","🌵","🍄"]));
+      }
+    }],
+    ["🛸", () => { // UFO entführt den Buzzer
+      const c = center(), s = Math.min(150,W()*.3), x = c.x-s/2, y = 5;
+      anim(cover("background:#0a1230", back), [{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.88},{opacity:0}], 5000);
+      anim(el("",`width:${c.r*2}px;height:${c.y+c.r}px;background:linear-gradient(rgba(150,255,170,.8),rgba(150,255,170,.1));clip-path:polygon(40% 0,60% 0,100% 100%,0 100%)`, back),
+        [{transform:T(c.x-c.r,50),opacity:0},{opacity:0,offset:.2},{opacity:1,offset:.28},{opacity:1,offset:.65},{transform:T(c.x-c.r,50),opacity:0}], 5000);
+      anim(el("🛸",`font-size:${s}px`), [{transform:T(-s*2,y)},{transform:T(x,y),offset:.2},{transform:T(x,y),offset:.65},{transform:T(W()+s,-s),offset:.78},{transform:T(W()+s,-s)}], 5000);
+      anim(wrap, [{transform:"none",opacity:1},{transform:"none",offset:.28},{transform:`translateY(${-c.y+s*.6}px) scale(.05) rotate(360deg)`,opacity:1,offset:.6},
+        {transform:`translateY(${-c.y}px) scale(0)`,opacity:0,offset:.66},{transform:`translateY(${-H()}px)`,opacity:0,offset:.8},{transform:`translateY(${-H()}px)`,opacity:1,offset:.81},
+        {transform:"translateY(25px)",offset:.94},{transform:"none",opacity:1}], {duration:5000, fill:"none"});
+    }]
+  ];
+
+  /* ---------- Steuerung ---------- */
+  function stopEffects() {
+    run++;
+    timers.forEach(clearTimeout); timers = [];
+    anims.forEach(a => a.cancel()); anims = [];
+    front.replaceChildren(); back.replaceChildren();
+    document.body.classList.remove("alarm-flash");
+  }
+
+  function press() {
+    buzzer.classList.add("pressed");
+    setTimeout(() => buzzer.classList.remove("pressed"), 150);
+    stopEffects();
+    playSound();
+    if (state.preset === "sowi") {
+      // Emoji-Regen: genau 5 Sekunden
+      drift(["📈","📉","📊","🏭","🏢","🏦","💰","💶","🤝"], 130, {spread:3200, dur:[1600,2400], size:[16,32]});
+      later(5000, () => front.replaceChildren());
+    } else if (state.preset === "alarm") {
+      // 6 x 0,5 s = 3 Sekunden Blinken
+      void document.body.offsetWidth;
+      document.body.classList.add("alarm-flash");
+      later(3000, () => document.body.classList.remove("alarm-flash"));
+    } else {
+      EFFECTS[state.effect][1]();
+    }
+  }
+
+  function render() {
+    const custom = state.preset === "custom";
+    document.querySelectorAll("[data-preset]").forEach(b => b.classList.toggle("active", b.dataset.preset === state.preset));
+    $("customFields").hidden = !custom;
+    $("secretBar").hidden = !custom;
+    [...$("secretGrid").children].forEach((b,i) => b.classList.toggle("active", i === state.effect));
+    fitLabel();
+  }
+
+  EFFECTS.forEach(([emoji], i) => {
+    const b = document.createElement("button");
+    b.textContent = emoji;
+    b.setAttribute("aria-label", i ? "Effekt " + i : "Kein Effekt");
+    b.onclick = () => { stopEffects(); stopSound(); state.effect = i; $("secretMenu").hidden = true; render(); save(); };
+    $("secretGrid").appendChild(b);
+  });
+
+  let lastTap = 0;
+  $("secretBar").addEventListener("click", () => {
+    const now = Date.now();
+    if (now - lastTap <= 5000) {
+      lastTap = 0; stopEffects(); $("settingsPanel").hidden = true; $("secretMenu").hidden = false;
+    } else lastTap = now;
+  });
+  $("secretMenu").addEventListener("click", e => { if (e.target === $("secretMenu")) $("secretMenu").hidden = true; });
+  addEventListener("keydown", e => { if (e.key === "Escape") $("secretMenu").hidden = $("settingsPanel").hidden = true; });
+
+  buzzer.addEventListener("click", press);
+  $("stopBtn").onclick = () => { stopSound(); stopEffects(); };
+  $("settingsBtn").onclick = () => $("settingsPanel").hidden = !$("settingsPanel").hidden;
+  $("closeSettings").onclick = () => $("settingsPanel").hidden = true;
+  document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => {
+    stopSound(); stopEffects(); lastTap = 0; state.preset = b.dataset.preset; render(); save();
+  });
+  $("labelInput").addEventListener("input", () => { state.text = $("labelInput").value; fitLabel(); save(); });
+  $("audioFile").addEventListener("change", async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("audio/")) { status.textContent = "Bitte eine Audiodatei auswählen."; return; }
+    state.audioName = file.name; setBlob(file);
+    try { await dbSet("audioBlob", file); await save(); status.textContent = "Sound gespeichert ✓"; }
+    catch (err) { status.textContent = "Sound läuft, konnte aber nicht dauerhaft gespeichert werden."; }
+  });
+  $("removeAudio").onclick = () => {
+    stopSound(); state.audioName = ""; $("audioFile").value = ""; setBlob(null);
+    dbSet("audioBlob", null).catch(() => {}); save();
+  };
+
+  (async () => {
+    let blob = null;
+    try {
+      Object.assign(state, await dbGet("config2") || {});
+      blob = await dbGet("audioBlob");
+    } catch (e) { status.textContent = "Browser-Speicher nicht verfügbar."; }
+    $("labelInput").value = state.text;
+    setBlob(blob || null);
+    render();
+  })();
+})();
+</script>
+</body>
+</html>
