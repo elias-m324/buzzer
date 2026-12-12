@@ -91,8 +91,8 @@ body{background:radial-gradient(ellipse at 50% 42%,#2b2b2b 0%,#151515 48%,#08080
       <input id="f-label" maxlength="80" autocomplete="off">
       <label for="f-type">Medientyp</label>
       <select id="f-type">
-        <option value="yt">YouTube-Video</option>
-        <option value="ytaudio">YouTube-Audio</option>
+        <option value="yt">YouTube-Video (mit Bild)</option>
+        <option value="ytaudio">YouTube-Audio (ohne Bild)</option>
         <option value="video">Video aus der Galerie</option>
         <option value="audio">Audio aus der Galerie</option>
       </select>
@@ -105,14 +105,6 @@ body{background:radial-gradient(ellipse at 50% 42%,#2b2b2b 0%,#151515 48%,#08080
         <div><label for="f-dur">Abspieldauer (Sek.)</label><input id="f-dur" type="number" min="0.5" step="0.1"></div>
       </div>
       <div id="end"></div>
-      <label for="f-sfxm">Soundeffekt beim Drücken</label>
-      <select id="f-sfxm">
-        <option value="beep">Standard-Piepton</option>
-        <option value="file">Eigene Audiodatei</option>
-        <option value="none">Kein Soundeffekt</option>
-      </select>
-      <div id="r-sfx"><label for="f-sfx">Audiodatei für den Soundeffekt</label>
-      <input id="f-sfx" type="file" accept="audio/*"></div>
       <div id="cur"></div>
       <button class="btn" id="save">Einstellungen speichern</button>
       <div id="msg"></div>
@@ -135,6 +127,7 @@ body{background:radial-gradient(ellipse at 50% 42%,#2b2b2b 0%,#151515 48%,#08080
    sfxSrc (nur Preset 3 und 4): eigener Soundeffekt beim Drücken.
           Leer lassen ('') = Standard-Piepton.
    ====================================================================== */
+const CUSTOM_SFX='Buzzer.mp3';   // 👉 HIER EINFÜGEN (optional): Soundeffekt für Preset 5 und 6 – fest, nicht im Menü einstellbar
 const FIXED=[
  { id:1,
    label:'Wir brauchen ein Wirtschaftswunder!', // 👉 optional: Beschriftung des Buzzers ändern
@@ -179,7 +172,7 @@ dbp.catch(()=>{idbOK=false});
 const getBlob=k=>tx('readonly',s=>s.get(k)).catch(()=>null);
 const putBlob=(k,b)=>tx('readwrite',s=>s.put(b,k));
  
-const defCustom=l=>({label:l,type:'yt',yt:'',fileName:'',start:0,dur:10,sfxMode:'beep',sfxName:''});
+const defCustom=l=>({label:l,type:'yt',yt:'',fileName:'',start:0,dur:10});
 const saved=lsGet('bbb.custom2',{});
 let cfg={5:{...defCustom('Preset 1'),...(saved[5]||{})},6:{...defCustom('Preset 2'),...(saved[6]||{})}};
 let active=+lsGet('bbb.active',1); if(!(active>=1&&active<=6))active=1;
@@ -189,7 +182,7 @@ const blobs={},sblobs={};
 function preset(id){
   if(id<=4)return FIXED[id-1];
   const c=cfg[id];
-  return {id,label:c.label,type:c.type,yt:c.yt,fileName:c.fileName,start:c.start,dur:c.dur,fx:null,sfx:c.sfxMode!=='none',sfxMode:c.sfxMode,custom:true};
+  return {id,label:c.label,type:c.type,yt:c.yt,fileName:c.fileName,start:c.start,dur:c.dur,fx:null,sfx:true,sfxSrc:CUSTOM_SFX,custom:true};
 }
 const isYT=p=>p.type==='yt'||p.type==='ytaudio';
 const typeName={yt:'YouTube-Video',ytaudio:'YouTube-Audio',video:'Galerie-Video',audio:'Galerie-Audio'};
@@ -223,8 +216,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';cle
 async function setActive(id){
   stopAll(); active=id; lsSet('bbb.active',id);
   if(id>=5){const c=cfg[id];
-    if((c.type==='video'||c.type==='audio')&&c.fileName&&!blobs[id])blobs[id]=await getBlob('p'+id);
-    if(c.sfxMode==='file'&&c.sfxName&&!sblobs[id])sblobs[id]=await getBlob('s'+id);}
+    if((c.type==='video'||c.type==='audio')&&c.fileName&&!blobs[id])blobs[id]=await getBlob('p'+id);}
   render();
 }
  
@@ -246,12 +238,7 @@ function beep(){
 }
 function sfxPlay(p){
   try{
-    const useFile=p.custom?(p.sfxMode==='file'&&sblobs[p.id]):!!p.sfxSrc;
-    if(useFile){
-      let src=p.sfxSrc;
-      if(p.custom){sfxUrl=URL.createObjectURL(sblobs[p.id]);src=sfxUrl}
-      sfxEl=new Audio(src);sfxEl.play().catch(()=>{});return;
-    }
+    if(p.sfxSrc){sfxEl=new Audio(p.sfxSrc);sfxEl.play().catch(()=>{});return}
   }catch{}
   beep();
 }
@@ -368,7 +355,7 @@ window.addEventListener('pagehide',stopAll);
 window.addEventListener('error',e=>toast('Fehler: '+e.message));
  
 /* ---------- Einstellungen ---------- */
-const f={label:$('f-label'),type:$('f-type'),yt:$('f-yt'),file:$('f-file'),start:$('f-start'),dur:$('f-dur'),sfxm:$('f-sfxm'),sfx:$('f-sfx')};
+const f={label:$('f-label'),type:$('f-type'),yt:$('f-yt'),file:$('f-file'),start:$('f-start'),dur:$('f-dur')};
 let view=active;
  
 function tabs(){
@@ -386,7 +373,6 @@ function typeRows(){
   $('r-yt').style.display=(t==='yt'||t==='ytaudio')?'':'none';
   $('r-file').style.display=(t==='video'||t==='audio')?'':'none';
   f.file.accept=t==='video'?'video/*':'audio/*';
-  $('r-sfx').style.display=f.sfxm.value==='file'?'':'none';
 }
 function endInfo(){
   const s=parseFloat(f.start.value),d=parseFloat(f.dur.value);
@@ -408,10 +394,9 @@ function fill(){
   if(locked)return;
   const c=cfg[view];
   f.label.value=c.label;f.type.value=c.type;f.yt.value=c.yt?'https://youtu.be/'+c.yt:'';
-  f.file.value='';f.start.value=c.start;f.dur.value=c.dur;f.sfxm.value=c.sfxMode;f.sfx.value='';
+  f.file.value='';f.start.value=c.start;f.dur.value=c.dur;
   typeRows();endInfo();
   $('cur').textContent='Aktuelles Medium: '+typeName[c.type]+' – '+((c.type==='yt'||c.type==='ytaudio')?(c.yt?'Video-ID '+c.yt:'noch keines'):(c.fileName||'noch keine Datei'));
-  $('cur').textContent+=' | Soundeffekt: '+(c.sfxMode==='file'?(c.sfxName||'—'):c.sfxMode==='none'?'keiner':'Standard-Piepton');
 }
 const msg=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':'ok'};
  
@@ -430,7 +415,7 @@ async function save(){
   const type=f.type.value,start=parseFloat(f.start.value);let dur=parseFloat(f.dur.value);
   if(!(start>=0))return msg('Der Startpunkt muss 0 oder größer sein.',1);
   if(!(dur>=0.5))return msg('Die Abspieldauer muss mindestens 0,5 Sekunden betragen.',1);
-  const c={...cfg[id],label:f.label.value.replace(/\s+/g,' ').trim().slice(0,80)||('Preset '+(id-4)),type,start,dur,sfxMode:f.sfxm.value};
+  const c={...cfg[id],label:f.label.value.replace(/\s+/g,' ').trim().slice(0,80)||('Preset '+(id-4)),type,start,dur};
   let note='',newFile=null;
   if(type==='yt'||type==='ytaudio'){
     const v=ytId(f.yt.value);
@@ -450,13 +435,6 @@ async function save(){
       c.fileName=newFile.name;blobs[id]=newFile;
     }else blobs[id]=blob;
   }
-  if(c.sfxMode==='file'){
-    const sf=f.sfx.files[0],sb=sf||sblobs[id]||await getBlob('s'+id);
-    if(!sb||(!sf&&!c.sfxName))return msg('Bitte eine Audiodatei für den Soundeffekt wählen.',1);
-    try{await meta(sb,'audio')}catch{return msg('Die Soundeffekt-Datei kann der Browser nicht abspielen.',1)}
-    if(sf){try{await putBlob('s'+id,sf)}catch{idbOK=false}c.sfxName=sf.name}
-    sblobs[id]=sb;
-  }
   cfg[id]=c;
   const kept=lsSet('bbb.custom2',cfg);
   stopAll();render();fill();endInfo();
@@ -465,7 +443,7 @@ async function save(){
 }
  
 $('save').onclick=save;
-f.type.onchange=f.sfxm.onchange=typeRows;f.start.oninput=f.dur.oninput=endInfo;
+f.type.onchange=typeRows;f.start.oninput=f.dur.oninput=endInfo;
 $('gear').onclick=()=>{view=active;tabs();fill();$('set').classList.add('on')};
 $('x').onclick=()=>$('set').classList.remove('on');
  
