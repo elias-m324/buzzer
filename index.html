@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Buzzer</title>
+<style>
+:root{--s:min(88vw,calc(100vh - 190px),720px);--ink:#f2efe9;--mut:#8d8a84;--red:#e11;--line:#2c2c2c}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 42%,#2b2b2b 0%,#151515 48%,#080808 82%);color:var(--ink);font-family:"Archivo Black","Arial Black",Impact,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#bz{position:relative;width:var(--s);height:var(--s);border:0;background:none;padding:0;cursor:pointer;outline:none;touch-action:manipulation}
+#bz:focus-visible .base{box-shadow:0 0 0 3px #fff8,0 30px 60px #000c}
+.base{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 25%,#555,#1a1a1a 60%,#0c0c0c);box-shadow:0 34px 60px #000d,0 0 0 2px #000,inset 0 3px 5px #fff3}
+.cap{position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle at 36% 26%,#ff9a8f 0%,#ff3326 26%,#d90000 60%,#8c0000 100%);border:clamp(4px,1.2vw,10px) solid #5c0000;box-shadow:0 clamp(10px,2.6vw,24px) 0 #650000,0 clamp(18px,3.8vw,36px) 30px #000b,0 0 70px #f003,inset 0 -14px 30px #0007,inset 0 10px 24px #fff6;display:flex;align-items:center;justify-content:center;transition:transform .06s,box-shadow .06s}
+#bz.down .cap{transform:translateY(clamp(8px,2.2vw,20px)) scale(.985);box-shadow:0 clamp(2px,.6vw,5px) 0 #650000,0 8px 14px #000b,0 0 40px #f002,inset 0 -10px 26px #0008,inset 0 6px 16px #fff3}
+.lbl{width:76%;height:56%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#lblt{display:block;width:100%;text-align:center;font-size:40px;line-height:1.05;color:#fff;text-shadow:0 3px 0 #7a0000,0 8px 16px #0008;overflow-wrap:normal;word-break:normal;hyphens:manual;text-wrap:balance;letter-spacing:.01em;font-weight:400}
+ 
+ 
+#bar{position:fixed;left:0;right:auto;bottom:0;z-index:300;display:flex;justify-content:flex-start;gap:12px;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);align-items:center}
+.btn{font:700 15px system-ui,sans-serif;border:1px solid #3a3a3a;background:#161616;color:var(--ink);border-radius:12px;height:48px;padding:0 16px;cursor:pointer}
+.btn:focus-visible{outline:2px solid #fff}
+#gear{width:48px;padding:0;font-size:22px}
+#stop{background:#b00;border-color:#f55;color:#fff;letter-spacing:.14em;padding:0 22px;box-shadow:0 0 0 2px #0008,0 4px 14px #b008}
+#stop:active{background:#e00}
+#stage{position:fixed;inset:0;z-index:50;background:#000;display:none}
+#stage.on{display:block}
+#vid{width:100%;height:100%;object-fit:contain;display:block}
+#ytwrap.ghost{position:fixed;left:0;top:0;width:200px;height:200px;opacity:0;pointer-events:none;z-index:-1}
+#ytbox{position:relative;width:100%;height:100%;overflow:hidden}
+/* Vollbild-Ansicht: nur das Bild, YouTube-Leisten werden per Zoom + Beschnitt ausgeblendet */
+#ytwrap.full{position:fixed;inset:0;z-index:51;background:#000;display:flex;align-items:center;justify-content:center}
+#ytwrap.full #ytbox{width:min(100vw,177.78vh);height:min(56.25vw,100vh)}
+#ytbox iframe{position:absolute;left:0;top:0;width:100%;height:100%;border:0;pointer-events:none;transform:scale(1.15)}
+#fx{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+#fx span{position:absolute;top:-12vh;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(125vh) rotate(var(--r))}}
+#alarm{position:fixed;inset:0;z-index:5;pointer-events:none;background:#f00;opacity:0;display:none}
+#alarm.on{display:block;animation:flash .5s steps(1) infinite}
+@keyframes flash{0%{opacity:.75}50%{opacity:.08}}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:400;background:#222;border:1px solid #555;color:#fff;font:600 14px system-ui,sans-serif;padding:11px 16px;border-radius:10px;max-width:90vw;display:none;text-align:center}
+#set{position:fixed;inset:0;z-index:200;background:#0a0a0af2;backdrop-filter:blur(8px);overflow:auto;display:none;font-family:system-ui,sans-serif}
+#set.on{display:block}
+.panel{max-width:520px;margin:0 auto;padding:70px 18px 110px}
+.panel h2{font:400 20px "Archivo Black","Arial Black",system-ui,sans-serif;margin:0 0 16px;letter-spacing:.06em}
+#x{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:14px;width:44px;height:44px;font-size:20px;padding:0;z-index:210}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.tab{height:auto;padding:10px 6px;text-align:center;line-height:1.25}
+.tab{overflow:hidden;max-height:76px;overflow-wrap:anywhere}
+.tab small{display:block;font-weight:500;color:var(--mut);font-size:12px;margin-top:2px}
+.tab.act{border-color:#f44;background:#2a0d0d}
+.tab.act small{color:#f99}
+#fields label{display:block;margin:16px 0 6px;font-size:14px;color:#bdb9b1}
+#fields input,#fields select{width:100%;height:46px;background:#141414;color:var(--ink);border:1px solid #3a3a3a;border-radius:10px;padding:0 12px;font-size:16px}
+#fields input[type=file]{padding:9px 10px;height:auto}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#end{color:var(--mut);font-size:13px;margin-top:6px}
+#cur{margin-top:16px;padding:10px 12px;background:#141414;border-radius:10px;font-size:14px;color:#bdb9b1}
+#save{width:100%;margin-top:20px;background:#d00;border-color:#f55;color:#fff;height:52px}
+#msg{margin-top:12px;font-size:14px;min-height:1.4em}
+#msg.err{color:#ff7b72}#msg.ok{color:#7ee787}
+.lock{padding:18px;border:1px dashed #444;border-radius:12px;color:#bdb9b1;font-size:15px;margin-top:14px;line-height:1.5}
+@media(prefers-reduced-motion:reduce){.cap{transition:none}}
+</style>
+</head>
+<body>
+<h1 class="sr">THE BIG RED BUTTON</h1>
+<button id="bz" aria-label="Buzzer"><span class="base"></span><span class="cap"><span class="lbl" id="lbl"><span id="lblt"></span></span></span></button>
+ 
+<div id="alarm"></div><div id="fx"></div>
+<div id="stage"><video id="vid" playsinline></video></div>
+<div id="ytwrap" class="ghost"><div id="ytbox"><div id="yt"></div></div></div>
+ 
+<div id="bar">
+  <button class="btn" id="gear" aria-label="Einstellungen">⚙</button>
+  <button class="btn" id="stop" aria-label="Stop">■ STOP</button>
+</div>
+<div id="toast"></div>
+ 
+<div id="set" role="dialog" aria-modal="true">
+  <button class="btn" id="x" aria-label="Schließen">✕</button>
+  <div class="panel">
+    <h2>Presets</h2>
+    <div id="env" class="lock" style="display:none;margin:0 0 14px"></div>
+    <div id="tabs"></div>
+    <div id="lockbox" class="lock" style="display:none">Dieses Preset ist fest vorgegeben und kann nicht verändert werden.</div>
+    <div id="fields">
+      <label for="f-label">Beschriftung des Buzzers</label>
+      <input id="f-label" maxlength="80" autocomplete="off">
+      <label for="f-type">Medientyp</label>
+      <select id="f-type">
+        <option value="yt">YouTube-Video</option>
+        <option value="ytaudio">YouTube-Audio</option>
+        <option value="video">Video aus der Galerie</option>
+        <option value="audio">Audio aus der Galerie</option>
+      </select>
+      <div id="r-yt"><label for="f-yt">YouTube-Link</label>
+      <input id="f-yt" placeholder="https://youtu.be/…" autocomplete="off" inputmode="url"></div>
+      <div id="r-file"><label for="f-file">Datei wählen</label>
+      <input id="f-file" type="file"></div>
+      <div class="row2">
+        <div><label for="f-start">Startpunkt (Sek.)</label><input id="f-start" type="number" min="0" step="0.1"></div>
+        <div><label for="f-dur">Abspieldauer (Sek.)</label><input id="f-dur" type="number" min="0.5" step="0.1"></div>
+      </div>
+      <div id="end"></div>
+      <label for="f-sfxm">Soundeffekt beim Drücken</label>
+      <select id="f-sfxm">
+        <option value="beep">Standard-Piepton</option>
+        <option value="file">Eigene Audiodatei</option>
+        <option value="none">Kein Soundeffekt</option>
+      </select>
+      <div id="r-sfx"><label for="f-sfx">Audiodatei für den Soundeffekt</label>
+      <input id="f-sfx" type="file" accept="audio/*"></div>
+      <div id="cur"></div>
+      <button class="btn" id="save">Einstellungen speichern</button>
+      <div id="msg"></div>
+    </div>
+  </div>
+</div>
+ 
+<script>
+"use strict";
+/* ======================================================================
+   👉 EINFÜGEN – FEST PROGRAMMIERTE PRESETS 1–4
+   Die Abspieldauer ist hier nicht einstellbar: Presets 1–4 spielen die Datei
+   ab dem Startpunkt immer bis zum Ende.
+   Überall, wo „👉 HIER EINFÜGEN“ steht, trägst du deine eigenen Werte ein.
+   So gehst du vor:
+   1) Lege einen Ordner „media“ neben diese HTML-Datei.
+   2) Kopiere deine Audio-/Videodateien hinein (z. B. media/corruption.mp4).
+   3) Trage unten den Dateinamen als Pfad ein ('media/corruption.mp4').
+   type: 'audio' = Audiodatei | 'video' = Videodatei
+   sfxSrc (nur Preset 3 und 4): eigener Soundeffekt beim Drücken.
+          Leer lassen ('') = Standard-Piepton.
+   ====================================================================== */
+const FIXED=[
+ { id:1,
+   label:'Wir brauchen ein Wirtschaftswunder!', // 👉 optional: Beschriftung des Buzzers ändern
+   type:'audio',                        // 'audio' oder 'video'
+   src:'Wirtschaftswunder1.mp3',             // 👉 HIER EINFÜGEN: Pfad zur Audio-/Videodatei
+   start:0,                             // 👉 HIER EINFÜGEN: Startpunkt in Sekunden
+   fx:'emoji', sfx:false },             // fx: Emoji-Regen (nur Preset 1) – nicht ändern
+ { id:2,
+   label:'Alarm! Ein Wirtschaftswunder', // 👉 optional: Beschriftung des Buzzers ändern
+   type:'audio',                        // 'audio' oder 'video'
+   src:'Wirtschaftswunder2.mp3',             // 👉 HIER EINFÜGEN: Pfad zur Audio-/Videodatei
+   start:0,                             // 👉 HIER EINFÜGEN: Startpunkt in Sekunden
+   fx:'alarm', sfx:false },             // fx: visueller Alarm (nur Preset 2) – nicht ändern
+ { id:3,
+   label:'Corruption is not bad', // 👉 optional: Beschriftung des Buzzers ändern
+   type:'video',                        // 'audio' oder 'video'
+   src:'Video3.mp4',             // 👉 HIER EINFÜGEN: Pfad zur Video-/Audiodatei
+   start:0,                             // 👉 HIER EINFÜGEN: Startpunkt in Sekunden
+   sfxSrc:'Buzzer.mp3',                           // 👉 HIER EINFÜGEN: Soundeffekt, z. B. 'media/sfx3.mp3' ('' = Piepton)
+   fx:null, sfx:true },                 // sfx:false = ganz ohne Soundeffekt
+ { id:4,
+   label:'Simulant!',                   // 👉 optional: Beschriftung des Buzzers ändern
+   type:'video',                        // 'audio' oder 'video'
+   src:'media/preset4.mp4',             // 👉 HIER EINFÜGEN: Pfad zur Video-/Audiodatei
+   start:0,                             // 👉 HIER EINFÜGEN: Startpunkt in Sekunden
+   sfxSrc:'Buzzer.mp3',                           // 👉 HIER EINFÜGEN: Soundeffekt, z. B. 'media/sfx4.mp3' ('' = Piepton)
+   fx:null, sfx:true }                  // sfx:false = ganz ohne Soundeffekt
+];
+const EMOJIS=['💶','💰','📈','📉','🪙','💵','🏦','📊']; // 👉 optional: Emojis für den Regen (Preset 1) ändern
+const DELAY=500, EMOJI_MS=5000;   // 👉 optional: DELAY = Pause (ms) zwischen Soundeffekt und Medium
+ 
+const $=id=>document.getElementById(id);
+const bz=$('bz'),stage=$('stage'),vid=$('vid'),ytwrap=$('ytwrap'),fx=$('fx'),alarm=$('alarm');
+ 
+/* ---------- Speicher ---------- */
+const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}};
+let storeOK=true,idbOK=true;
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{storeOK=false;return false}};
+const dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('bigRedButton',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+const tx=(mode,fn)=>dbp.then(d=>new Promise((res,rej)=>{const t=d.transaction('m',mode);const rq=fn(t.objectStore('m'));t.oncomplete=()=>res(rq.result);t.onerror=()=>rej(t.error)}));
+dbp.catch(()=>{idbOK=false});
+const getBlob=k=>tx('readonly',s=>s.get(k)).catch(()=>null);
+const putBlob=(k,b)=>tx('readwrite',s=>s.put(b,k));
+ 
+const defCustom=l=>({label:l,type:'yt',yt:'',fileName:'',start:0,dur:10,sfxMode:'beep',sfxName:''});
+const saved=lsGet('bbb.custom2',{});
+let cfg={5:{...defCustom('Preset 1'),...(saved[5]||{})},6:{...defCustom('Preset 2'),...(saved[6]||{})}};
+let active=+lsGet('bbb.active',1); if(!(active>=1&&active<=6))active=1;
+const blobs={},sblobs={};
+ 
+/* ---------- Preset-Zugriff ---------- */
+function preset(id){
+  if(id<=4)return FIXED[id-1];
+  const c=cfg[id];
+  return {id,label:c.label,type:c.type,yt:c.yt,fileName:c.fileName,start:c.start,dur:c.dur,fx:null,sfx:c.sfxMode!=='none',sfxMode:c.sfxMode,custom:true};
+}
+const isYT=p=>p.type==='yt'||p.type==='ytaudio';
+const typeName={yt:'YouTube-Video',ytaudio:'YouTube-Audio',video:'Galerie-Video',audio:'Galerie-Audio'};
+ 
+function ytId(s){
+  s=(s||'').trim(); const ok=v=>/^[\w-]{11}$/.test(v||'')?v:null;
+  if(ok(s))return s;
+  try{
+    const u=new URL(/^https?:/i.test(s)?s:'https://'+s);
+    const h=u.hostname.replace(/^(www|m|music)\./,'');
+    if(h==='youtu.be')return ok(u.pathname.slice(1).split('/')[0]);
+    if(h.endsWith('youtube.com')||h.endsWith('youtube-nocookie.com')){
+      if(u.searchParams.get('v'))return ok(u.searchParams.get('v'));
+      const m=u.pathname.match(/^\/(?:shorts|embed|live|v)\/([\w-]{11})/); if(m)return m[1];
+    }
+  }catch{}
+  return null;
+}
+ 
+/* ---------- Anzeige ---------- */
+function fitLabel(){
+  const box=$('lbl'),t=$('lblt');
+  let size=Math.max(14,bz.clientWidth*.14),n=0;
+  t.style.overflowWrap='normal';t.style.fontSize=size+'px';
+  while(n++<80&&size>10&&(t.scrollHeight>box.clientHeight+1||t.scrollWidth>box.clientWidth+1)){size*=.94;t.style.fontSize=size+'px'}
+  if(t.scrollHeight>box.clientHeight+1||t.scrollWidth>box.clientWidth+1){t.style.overflowWrap='anywhere';n=0;while(n++<40&&size>10&&t.scrollHeight>box.clientHeight+1){size*=.94;t.style.fontSize=size+'px'}}
+}
+function render(){$('lblt').textContent=preset(active).label;fitLabel()}
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3200)}
+ 
+async function setActive(id){
+  stopAll(); active=id; lsSet('bbb.active',id);
+  if(id>=5){const c=cfg[id];
+    if((c.type==='video'||c.type==='audio')&&c.fileName&&!blobs[id])blobs[id]=await getBlob('p'+id);
+    if(c.sfxMode==='file'&&c.sfxName&&!sblobs[id])sblobs[id]=await getBlob('s'+id);}
+  render();
+}
+ 
+/* ---------- Ablaufsteuerung ---------- */
+let run=null,seq=0,held=false,media=null,objUrl=null,actx=null,sfxNode=null,sfxEl=null,sfxUrl=null;
+let yt=null,ytReady=false;
+ 
+const vis=()=>bz.classList.toggle('down',held||!!run);
+const later=(r,fn,ms)=>{r.t.push(setTimeout(()=>{if(run===r)fn()},ms))};
+ 
+function beep(){
+  try{
+    actx=actx||new(window.AudioContext||window.webkitAudioContext)(); actx.resume();
+    const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+    o.type='square';o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(300,t+.4);
+    g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.001,t+.45);
+    o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.45);sfxNode=o;
+  }catch{}
+}
+function sfxPlay(p){
+  try{
+    const useFile=p.custom?(p.sfxMode==='file'&&sblobs[p.id]):!!p.sfxSrc;
+    if(useFile){
+      let src=p.sfxSrc;
+      if(p.custom){sfxUrl=URL.createObjectURL(sblobs[p.id]);src=sfxUrl}
+      sfxEl=new Audio(src);sfxEl.play().catch(()=>{});return;
+    }
+  }catch{}
+  beep();
+}
+function stopSfx(){
+  try{sfxNode&&sfxNode.stop()}catch{}sfxNode=null;
+  if(sfxEl){try{sfxEl.pause();sfxEl.removeAttribute('src');sfxEl.load()}catch{}sfxEl=null}
+  if(sfxUrl){URL.revokeObjectURL(sfxUrl);sfxUrl=null}
+}
+ 
+function stopMedia(){
+  if(media){try{media.pause();media.removeAttribute('src');media.load()}catch{}media=null}
+  if(objUrl){URL.revokeObjectURL(objUrl);objUrl=null}
+  try{ytReady&&yt.stopVideo()}catch{}
+  ytwrap.className='ghost';stage.classList.remove('on');
+}
+function clearFx(){fx.innerHTML='';alarm.classList.remove('on')}
+ 
+/* Zentrale Abbruchfunktion – beendet alles */
+function stopAll(){
+  if(run){run.t.forEach(clearTimeout);run.iv&&clearInterval(run.iv)}
+  run=null;
+  stopSfx();stopMedia();clearFx();vis();
+}
+function part(r){ if(run!==r)return; if(--r.parts<=0)stopAll(); }
+ 
+function emojiRain(r){
+  const spawn=()=>{
+    const s=document.createElement('span');
+    s.textContent=EMOJIS[Math.random()*EMOJIS.length|0];
+    s.style.left=Math.random()*94+'vw';
+    s.style.fontSize=(26+Math.random()*40)+'px';
+    s.style.animationDuration=(1.8+Math.random()*2.8)+'s';
+    s.style.setProperty('--r',(Math.random()*720-360)+'deg');
+    s.addEventListener('animationend',()=>s.remove());
+    fx.appendChild(s);
+  };
+  r.iv=setInterval(spawn,90);
+  later(r,()=>{clearInterval(r.iv);r.iv=null;fx.innerHTML='';part(r)},EMOJI_MS);
+}
+ 
+function check(p){
+  if(isYT(p)){
+    if(!p.yt)return 'Kein YouTube-Video hinterlegt. Bitte in den Einstellungen festlegen.';
+    if(!ytReady)return 'YouTube-Player lädt noch oder ist nicht erreichbar.';
+  }else if(p.custom){
+    if(!p.fileName)return 'Keine Datei hinterlegt. Bitte in den Einstellungen festlegen.';
+    if(!blobs[p.id])return 'Medium fehlt oder wird noch geladen.';
+  }
+  return null;
+}
+ 
+function press(){
+  if(run)stopAll();                    // erneutes Drücken: alles stoppen und neu starten (nie zwei Abläufe parallel)
+  const p=preset(active),err=check(p);
+  if(err){toast(err);return}
+  const r=run={id:++seq,t:[],iv:null,parts:1+(p.fx==='emoji'?1:0)};
+  vis();
+  if(p.sfx)sfxPlay(p);
+  if(p.fx==='emoji')emojiRain(r);
+  if(p.fx==='alarm')alarm.classList.add('on');
+  later(r,()=>startMedia(p,r),p.sfx?DELAY:0);
+}
+ 
+function armEnd(r,p){ if(r.armed||!p.dur)return; r.armed=true; later(r,()=>{stopMedia();alarm.classList.remove('on');part(r)},p.dur*1000) }
+ 
+function startMedia(p,r){
+  if(isYT(p)){
+    ytwrap.className='ghost';   // wird erst bei „läuft“ sichtbar (kein Ladebalken/Titel-Flackern)
+    try{yt.loadVideoById({videoId:p.yt,startSeconds:p.start});yt.playVideo()}catch{toast('YouTube-Wiedergabe fehlgeschlagen.');stopAll()}
+    return;                            // Dauer startet bei Status PLAYING
+  }
+  let el,src;
+  if(p.type==='video'){el=vid;stage.classList.add('on')}else el=new Audio();
+  if(p.custom){objUrl=URL.createObjectURL(blobs[p.id]);src=objUrl}else src=p.src;
+  media=el;el.preload='auto';el.src=src;
+  el.onloadedmetadata=()=>{
+    if(run!==r)return;
+    if(p.start>=el.duration){toast('Startpunkt liegt hinter dem Ende des Mediums.');stopAll();return}
+    el.currentTime=p.start;el.play().catch(()=>{toast('Wiedergabe vom Browser blockiert.');stopAll()});
+  };
+  el.onplaying=()=>{if(run===r)armEnd(r,p)};
+  el.onended=()=>{if(run===r){stopMedia();alarm.classList.remove('on');part(r)}};
+  el.onerror=()=>{if(run===r){toast('Mediendatei konnte nicht geladen werden.');stopAll()}};
+}
+ 
+/* ---------- YouTube IFrame API ---------- */
+window.onYouTubeIframeAPIReady=()=>{
+  yt=new YT.Player('yt',{width:'100%',height:'100%',
+    playerVars:{controls:0,disablekb:1,playsinline:1,rel:0,fs:0,modestbranding:1,origin:location.origin.startsWith('http')?location.origin:undefined},
+    events:{
+      onReady:()=>{ytReady=true},
+      onStateChange:e=>{
+        if(!run||!isYT(preset(active)))return;
+        if(e.data===1){if(preset(active).type==='yt')ytwrap.className='full';armEnd(run,preset(active))}
+        if(e.data===0){stopMedia();alarm.classList.remove('on');part(run)}
+      },
+      onError:()=>{if(run){toast('Dieses YouTube-Video lässt sich nicht einbetten oder abspielen.');stopAll()}}
+    }});
+};
+(()=>{const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.async=true;document.head.appendChild(s)})();
+ 
+/* ---------- Bedienung ---------- */
+bz.addEventListener('pointerdown',e=>{e.preventDefault();held=true;vis();press()});
+['pointerup','pointercancel','pointerleave'].forEach(n=>bz.addEventListener(n,()=>{held=false;vis()}));
+bz.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat){held=true;vis();press()}}});
+bz.addEventListener('keyup',()=>{held=false;vis()});
+$('stop').addEventListener('pointerdown',e=>{e.preventDefault();stopAll()});
+$('stop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();stopAll()}});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')stopAll();
+  if(e.key===' '&&!$('set').classList.contains('on')&&document.activeElement===document.body){e.preventDefault();if(!e.repeat)press()}
+});
+window.addEventListener('pagehide',stopAll);
+window.addEventListener('error',e=>toast('Fehler: '+e.message));
+ 
+/* ---------- Einstellungen ---------- */
+const f={label:$('f-label'),type:$('f-type'),yt:$('f-yt'),file:$('f-file'),start:$('f-start'),dur:$('f-dur'),sfxm:$('f-sfxm'),sfx:$('f-sfx')};
+let view=active;
+ 
+function tabs(){
+  $('tabs').innerHTML='';
+  for(let i=1;i<=6;i++){
+    const b=document.createElement('button');
+    b.className='btn tab'+(i===view?' act':'');
+    b.textContent=preset(i).label;const sm=document.createElement('small');sm.textContent='Preset '+i+(i===active?' · aktiv':'');b.appendChild(sm);
+    b.onclick=async()=>{view=i;await setActive(i);tabs();fill()};
+    $('tabs').appendChild(b);
+  }
+}
+function typeRows(){
+  const t=f.type.value;
+  $('r-yt').style.display=(t==='yt'||t==='ytaudio')?'':'none';
+  $('r-file').style.display=(t==='video'||t==='audio')?'':'none';
+  f.file.accept=t==='video'?'video/*':'audio/*';
+  $('r-sfx').style.display=f.sfxm.value==='file'?'':'none';
+}
+function endInfo(){
+  const s=parseFloat(f.start.value),d=parseFloat(f.dur.value);
+  $('end').textContent=(s>=0&&d>0)?'Endpunkt: '+(s+d).toFixed(1)+' s':'';
+}
+function envCheck(){
+  const m=[];
+  if(location.protocol==='file:')m.push('Die Seite läuft als lokale Datei (file://). YouTube blockiert dort oft das Einbetten. Besser: über https:// oder http://localhost öffnen.');
+  if(!storeOK||!idbOK)m.push('Speichern ist in dieser Umgebung gesperrt – Einstellungen und Dateien gehen beim Schließen verloren.');
+  if(!ytReady)m.push('Der YouTube-Player ist nicht geladen (keine Verbindung zu youtube.com oder blockiert). YouTube-Presets funktionieren erst, wenn er geladen ist.');
+  const e=$('env');e.style.display=m.length?'':'none';e.textContent=m.join(' ');
+}
+function fill(){
+  envCheck();
+  const locked=view<=4;
+  $('lockbox').style.display=locked?'':'none';
+  $('fields').style.display=locked?'none':'';
+  $('msg').textContent='';$('msg').className='';
+  if(locked)return;
+  const c=cfg[view];
+  f.label.value=c.label;f.type.value=c.type;f.yt.value=c.yt?'https://youtu.be/'+c.yt:'';
+  f.file.value='';f.start.value=c.start;f.dur.value=c.dur;f.sfxm.value=c.sfxMode;f.sfx.value='';
+  typeRows();endInfo();
+  $('cur').textContent='Aktuelles Medium: '+typeName[c.type]+' – '+((c.type==='yt'||c.type==='ytaudio')?(c.yt?'Video-ID '+c.yt:'noch keines'):(c.fileName||'noch keine Datei'));
+  $('cur').textContent+=' | Soundeffekt: '+(c.sfxMode==='file'?(c.sfxName||'—'):c.sfxMode==='none'?'keiner':'Standard-Piepton');
+}
+const msg=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':'ok'};
+ 
+function meta(blob,kind){
+  return new Promise((res,rej)=>{
+    const u=URL.createObjectURL(blob),e=document.createElement(kind==='video'?'video':'audio');
+    e.preload='metadata';
+    e.onloadedmetadata=()=>{URL.revokeObjectURL(u);res(e.duration)};
+    e.onerror=()=>{URL.revokeObjectURL(u);rej()};
+    e.src=u;
+  });
+}
+ 
+async function save(){
+  const id=view; if(id<=4)return;
+  const type=f.type.value,start=parseFloat(f.start.value);let dur=parseFloat(f.dur.value);
+  if(!(start>=0))return msg('Der Startpunkt muss 0 oder größer sein.',1);
+  if(!(dur>=0.5))return msg('Die Abspieldauer muss mindestens 0,5 Sekunden betragen.',1);
+  const c={...cfg[id],label:f.label.value.replace(/\s+/g,' ').trim().slice(0,80)||('Preset '+(id-4)),type,start,dur,sfxMode:f.sfxm.value};
+  let note='',newFile=null;
+  if(type==='yt'||type==='ytaudio'){
+    const v=ytId(f.yt.value);
+    if(!v)return msg('Das ist kein gültiger YouTube-Link.',1);
+    c.yt=v;
+  }else{
+    newFile=f.file.files[0]||null;
+    const blob=newFile||blobs[id]||await getBlob('p'+id);
+    if(!blob||(!newFile&&!c.fileName))return msg('Bitte eine Datei aus der Galerie wählen.',1);
+    let d;try{d=await meta(blob,type)}catch{return msg('Diese Datei kann der Browser nicht abspielen.',1)}
+    if(isFinite(d)){
+      if(start>=d)return msg('Der Startpunkt liegt hinter dem Ende des Mediums ('+d.toFixed(1)+' s).',1);
+      if(start+dur>d){dur=+(d-start).toFixed(1);c.dur=dur;f.dur.value=dur;note=' Dauer auf das Medienende gekürzt.'}
+    }
+    if(newFile){
+      try{await putBlob('p'+id,newFile)}catch{idbOK=false}
+      c.fileName=newFile.name;blobs[id]=newFile;
+    }else blobs[id]=blob;
+  }
+  if(c.sfxMode==='file'){
+    const sf=f.sfx.files[0],sb=sf||sblobs[id]||await getBlob('s'+id);
+    if(!sb||(!sf&&!c.sfxName))return msg('Bitte eine Audiodatei für den Soundeffekt wählen.',1);
+    try{await meta(sb,'audio')}catch{return msg('Die Soundeffekt-Datei kann der Browser nicht abspielen.',1)}
+    if(sf){try{await putBlob('s'+id,sf)}catch{idbOK=false}c.sfxName=sf.name}
+    sblobs[id]=sb;
+  }
+  cfg[id]=c;
+  const kept=lsSet('bbb.custom2',cfg);
+  stopAll();render();fill();endInfo();
+  const warn=(!kept||(newFile&&!idbOK))?' Achtung: Dieser Browser erlaubt hier keine dauerhafte Speicherung – die Einstellung gilt nur, bis die Seite geschlossen wird. Öffne die Datei über eine normale Adresse (https:// oder localhost) im Browser.':'';
+  msg('Gespeichert.'+note+warn,!!warn);
+}
+ 
+$('save').onclick=save;
+f.type.onchange=f.sfxm.onchange=typeRows;f.start.oninput=f.dur.oninput=endInfo;
+$('gear').onclick=()=>{view=active;tabs();fill();$('set').classList.add('on')};
+$('x').onclick=()=>$('set').classList.remove('on');
+ 
+/* ---------- Start ---------- */
+render();
+if(active>=5)setActive(active);
+window.addEventListener('resize',fitLabel);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitLabel);
+</script>
+</body>
+</html>
+ 
